@@ -1,0 +1,33 @@
+#!/bin/bash
+set -eux
+exec > >(tee /var/log/user-data.log) 2>&1
+
+# --- Install Docker ---
+apt-get update
+apt-get install -y ca-certificates curl
+install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+chmod a+r /etc/apt/keyrings/docker.asc
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo $VERSION_CODENAME) stable" \
+  > /etc/apt/sources.list.d/docker.list
+apt-get update
+apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+usermod -aG docker ubuntu
+
+# --- Run Coder (built-in postgres, HTTP on :80) ---
+mkdir -p /srv/coder
+chown -R 1000:1000 /srv/coder
+
+docker run -d \
+  --name coder \
+  --restart=always \
+  -p 80:7080 \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v /srv/coder:/home/coder/.config \
+  --group-add $(getent group docker | cut -d: -f3) \
+  -e CODER_HTTP_ADDRESS=0.0.0.0:7080 \
+  -e CODER_ACCESS_URL=http://${access_ip}.sslip.io \
+  -e CODER_WILDCARD_ACCESS_URL=*.${access_ip}.sslip.io \
+  ghcr.io/coder/coder:latest
+
+echo "DONE" > /var/log/coder-bootstrap.done

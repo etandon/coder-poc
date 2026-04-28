@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Coder on Kubernetes - Architecture</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #fff; color: #1a1a1a; }
+    .container { max-width: 1000px; margin: 0 auto; padding: 48px 32px; }
+    h1 { font-size: 2rem; font-weight: 700; color: #111; margin-bottom: 4px; }
+    .subtitle { color: #666; margin-bottom: 48px; font-size: 1.05rem; }
+    h2 { font-size: 1.3rem; font-weight: 600; color: #111; margin-bottom: 16px; }
+    .section { margin-bottom: 48px; }
+
+    /* ── Diagram ── */
+    .diagram-wrap { background: #fafafa; border: 1px solid #e5e5e5; border-radius: 12px; padding: 32px 24px 24px; margin-bottom: 48px; }
+
+    .layer { margin-bottom: 20px; }
+    .layer:last-child { margin-bottom: 0; }
+
+    .layer-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .layer-badge { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 10px; border-radius: 4px; white-space: nowrap; }
+    .layer-line { flex: 1; height: 1px; background: #ddd; }
+
+    .badge-blue { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
+    .badge-green { background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; }
+    .badge-purple { background: #faf5ff; color: #9333ea; border: 1px solid #e9d5ff; }
+    .badge-orange { background: #fff7ed; color: #ea580c; border: 1px solid #fed7aa; }
+
+    .row { display: flex; gap: 12px; }
+
+    .card { flex: 1; border-radius: 8px; padding: 14px 16px; text-align: center; min-width: 0; }
+    .card .card-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; margin-bottom: 4px; }
+    .card .card-title { font-size: 0.92rem; font-weight: 600; color: #111; margin-bottom: 3px; }
+    .card .card-desc { font-size: 0.78rem; color: #666; line-height: 1.45; }
+
+    .card-blue { background: #eff6ff; border: 1px solid #bfdbfe; }
+    .card-blue .card-label { color: #2563eb; }
+    .card-green { background: #f0fdf4; border: 1px solid #bbf7d0; }
+    .card-green .card-label { color: #16a34a; }
+    .card-purple { background: #faf5ff; border: 1px solid #e9d5ff; }
+    .card-purple .card-label { color: #9333ea; }
+    .card-orange { background: #fff7ed; border: 1px solid #fed7aa; }
+    .card-orange .card-label { color: #ea580c; }
+
+    .card-ellipsis { flex: 0 0 60px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; color: #999; background: #faf5ff; border: 1px dashed #e9d5ff; border-radius: 8px; }
+
+    /* ── Arrows between layers ── */
+    .arrow-row { display: flex; justify-content: center; align-items: center; padding: 6px 0; color: #aaa; font-size: 0.75rem; gap: 8px; }
+    .arrow-row .arr { font-size: 1.1rem; color: #bbb; }
+    .arrow-row .arr-label { color: #999; font-style: italic; }
+
+    /* ── PVC bar ── */
+    .pvc-bar { background: #faf5ff; border: 1px solid #e9d5ff; border-radius: 8px; padding: 10px 16px; text-align: center; margin-top: 12px; }
+    .pvc-bar .card-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; color: #9333ea; margin-bottom: 2px; }
+    .pvc-bar .card-desc { font-size: 0.8rem; color: #666; }
+
+    /* ── Notes grid ── */
+    .notes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .note { background: #fafafa; border: 1px solid #e5e5e5; border-radius: 8px; padding: 16px 18px; }
+    .note h3 { font-size: 0.88rem; font-weight: 600; color: #111; margin-bottom: 5px; }
+    .note p { font-size: 0.82rem; color: #555; line-height: 1.55; }
+    .note code { background: #f0f0f0; padding: 1px 5px; border-radius: 3px; font-size: 0.82em; color: #333; }
+
+    /* ── Table ── */
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    thead tr { border-bottom: 2px solid #e5e5e5; }
+    th { text-align: left; padding: 10px 12px; font-weight: 600; }
+    td { padding: 10px 12px; color: #555; }
+    tbody tr { border-bottom: 1px solid #f0f0f0; }
+    tbody tr:last-child { border-bottom: none; }
+    .th-poc { color: #ea580c; }
+    .th-prod { color: #16a34a; }
+    .th-label { color: #888; }
+
+    footer { text-align: center; color: #aaa; font-size: 0.85rem; padding: 48px 0 24px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Coder on Kubernetes</h1>
+    <p class="subtitle">Production architecture for self-hosted cloud development environments</p>
+
+    <!-- ════════ DIAGRAM ════════ -->
+    <div class="diagram-wrap">
+
+      <!-- Layer 1: Developers -->
+      <div class="layer">
+        <div class="layer-header">
+          <span class="layer-badge badge-blue">Developers</span>
+          <div class="layer-line"></div>
+        </div>
+        <div class="row">
+          <div class="card card-blue">
+            <div class="card-title">VS Code Desktop</div>
+            <div class="card-desc">Remote SSH to pod</div>
+          </div>
+          <div class="card card-blue">
+            <div class="card-title">Browser IDE</div>
+            <div class="card-desc">code-server / JetBrains</div>
+          </div>
+          <div class="card card-blue">
+            <div class="card-title">Terminal / SSH</div>
+            <div class="card-desc">coder ssh &lt;workspace&gt;</div>
+          </div>
+          <div class="card card-blue">
+            <div class="card-title">Coder Dashboard</div>
+            <div class="card-desc">Manage workspaces, templates, users</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Arrow -->
+      <div class="arrow-row">
+        <span class="arr">&darr;</span>
+        <span class="arr-label">HTTPS / WebSocket / SSH tunnel</span>
+        <span class="arr">&darr;</span>
+      </div>
+
+      <!-- Layer 2: Coder Control Plane -->
+      <div class="layer">
+        <div class="layer-header">
+          <span class="layer-badge badge-green">Coder Control Plane &mdash; EKS Namespace</span>
+          <div class="layer-line"></div>
+        </div>
+        <div class="row">
+          <div class="card card-green">
+            <div class="card-label">Pod</div>
+            <div class="card-title">Coder Server</div>
+            <div class="card-desc">API, dashboard, orchestration, OIDC auth, audit logs</div>
+          </div>
+          <div class="card card-green">
+            <div class="card-label">RDS / StatefulSet</div>
+            <div class="card-title">PostgreSQL</div>
+            <div class="card-desc">State, users, templates, workspace metadata</div>
+          </div>
+          <div class="card card-green">
+            <div class="card-label">Pod(s)</div>
+            <div class="card-title">Provisioner Daemon</div>
+            <div class="card-desc">Runs Terraform to create / destroy workspace pods</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Arrow -->
+      <div class="arrow-row">
+        <span class="arr">&darr;</span>
+        <span class="arr-label">Terraform apply &rarr; K8s API</span>
+        <span class="arr">&darr;</span>
+      </div>
+
+      <!-- Layer 3: Workspace Pods -->
+      <div class="layer">
+        <div class="layer-header">
+          <span class="layer-badge badge-purple">Workspace Namespace(s) &mdash; EKS Cluster</span>
+          <div class="layer-line"></div>
+        </div>
+        <div class="row">
+          <div class="card card-purple">
+            <div class="card-label">Pod + PVC</div>
+            <div class="card-title">etandon</div>
+            <div class="card-desc">Ubuntu + dev tools<br>Coder agent running</div>
+          </div>
+          <div class="card card-purple">
+            <div class="card-label">Pod + PVC</div>
+            <div class="card-title">ugattupalli</div>
+            <div class="card-desc">Custom ECR image<br>GPU enabled (optional)</div>
+          </div>
+          <div class="card card-purple">
+            <div class="card-label">Pod + PVC</div>
+            <div class="card-title">ckhoo</div>
+            <div class="card-desc">Python ML stack<br>Port forwarding</div>
+          </div>
+          <div class="card-ellipsis">...</div>
+        </div>
+        <div class="pvc-bar">
+          <div class="card-label">Persistent Volume Claims (EBS gp3)</div>
+          <div class="card-desc">Home directories survive pod restarts &mdash; each workspace gets its own PVC</div>
+        </div>
+      </div>
+
+      <!-- Arrow -->
+      <div class="arrow-row">
+        <span class="arr">&uarr;&darr;</span>
+        <span class="arr-label">Image pull / Auth / Secrets</span>
+        <span class="arr">&uarr;&darr;</span>
+      </div>
+
+      <!-- Layer 4: Shared Infrastructure -->
+      <div class="layer">
+        <div class="layer-header">
+          <span class="layer-badge badge-orange">Shared Infrastructure</span>
+          <div class="layer-line"></div>
+        </div>
+        <div class="row">
+          <div class="card card-orange">
+            <div class="card-label">AWS ECR</div>
+            <div class="card-title">Container Registry</div>
+          </div>
+          <div class="card card-orange">
+            <div class="card-label">GitHub</div>
+            <div class="card-title">Source Code + OAuth</div>
+          </div>
+          <div class="card card-orange">
+            <div class="card-label">Okta / OIDC</div>
+            <div class="card-title">SSO Authentication</div>
+          </div>
+          <div class="card card-orange">
+            <div class="card-label">AWS Secrets Manager</div>
+            <div class="card-title">Credentials + Keys</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ════════ HOW IT WORKS ════════ -->
+    <div class="section">
+      <h2>How It Works</h2>
+      <div class="notes">
+        <div class="note">
+          <h3>1. Template Definition</h3>
+          <p>Platform team writes a Terraform template using the <code>kubernetes</code> provider. It defines the pod spec, resource limits, base image, PVC, and installed tools. Templates are version-controlled in Git and pushed to Coder via CI.</p>
+        </div>
+        <div class="note">
+          <h3>2. Workspace Creation</h3>
+          <p>Developer clicks "Create Workspace" in the dashboard. Coder's provisioner daemon runs <code>terraform apply</code>, which creates a K8s Deployment + PVC in the workspace namespace. The Coder agent starts inside the pod.</p>
+        </div>
+        <div class="note">
+          <h3>3. Developer Connects</h3>
+          <p>The Coder agent phones home to the Coder server via a long-lived WebSocket. Developers connect through the dashboard (browser IDE, terminal) or via <code>coder ssh</code> / VS Code Remote. Traffic is proxied through the Coder server &mdash; no direct pod access needed.</p>
+        </div>
+        <div class="note">
+          <h3>4. Lifecycle Management</h3>
+          <p>Workspaces auto-stop after idle timeout (configurable per-template). On stop, the pod is deleted but the PVC persists. On start, a new pod mounts the same PVC &mdash; all files, git repos, and config survive. Admins set quotas per user/team.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════ KEY DECISIONS ════════ -->
+    <div class="section">
+      <h2>Key Architecture Decisions</h2>
+      <div class="notes">
+        <div class="note">
+          <h3>Namespace Isolation</h3>
+          <p>Workspace pods run in a dedicated namespace, separate from the Coder control plane. RBAC policies scope each workspace to its own resources. Network policies restrict pod-to-pod communication.</p>
+        </div>
+        <div class="note">
+          <h3>Custom Images via ECR</h3>
+          <p>Workspace images are built in CI and pushed to ECR. Teams can define their own images with specific language runtimes, tools, and dependencies baked in. The base image includes the Coder agent.</p>
+        </div>
+        <div class="note">
+          <h3>Authentication</h3>
+          <p>Coder integrates with Okta/OIDC for SSO. GitHub OAuth for Git operations. RBAC roles (Owner, Template Admin, Member) control who can create templates vs. just use them.</p>
+        </div>
+        <div class="note">
+          <h3>Resource Management</h3>
+          <p>Templates define CPU/memory requests and limits per workspace. Cluster autoscaler handles node provisioning. Cost visibility via Coder's built-in insights dashboard. Auto-stop prevents idle waste.</p>
+        </div>
+        <div class="note">
+          <h3>Persistent Storage</h3>
+          <p>Each workspace gets a PVC backed by EBS gp3. Home directory, git repos, IDE config all persist across stop/start cycles. PVCs are only deleted when the workspace is permanently removed.</p>
+        </div>
+        <div class="note">
+          <h3>Networking</h3>
+          <p>Coder server exposed via ALB Ingress with TLS. Workspace access is tunneled through the Coder server (no Ingress per workspace). Port forwarding via <code>coder port-forward</code> for dev servers.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════ POC vs PROD ════════ -->
+    <div class="section">
+      <h2>POC vs Production</h2>
+      <table>
+        <thead>
+          <tr>
+            <th class="th-label">Component</th>
+            <th class="th-poc">Current POC</th>
+            <th class="th-prod">Production (K8s)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Compute</td><td>Single t3.medium EC2</td><td>EKS cluster with autoscaling node groups</td></tr>
+          <tr><td>Workspaces</td><td>Docker containers on same host</td><td>K8s pods with resource limits + PVCs</td></tr>
+          <tr><td>Database</td><td>Built-in PostgreSQL</td><td>RDS PostgreSQL (Multi-AZ)</td></tr>
+          <tr><td>Auth</td><td>Local username/password</td><td>Okta OIDC SSO + GitHub OAuth</td></tr>
+          <tr><td>DNS / TLS</td><td>sslip.io, HTTP only</td><td>Route53 + ACM cert, HTTPS</td></tr>
+          <tr><td>Storage</td><td>Docker volumes on host</td><td>EBS gp3 PVCs per workspace</td></tr>
+          <tr><td>HA</td><td>None (single instance)</td><td>Multi-replica Coder server + provisioners</td></tr>
+          <tr><td>Images</td><td>Default Coder image</td><td>Custom images from ECR per team</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <footer>Coder Architecture &mdash; April 2026</footer>
+  </div>
+</body>
+</html>

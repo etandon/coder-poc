@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Coder POC Demo</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; color: #1a1a1a; line-height: 1.6; overflow: hidden; height: 100vh; }
+
+    /* Nav bar */
+    .navbar { position: fixed; top: 0; left: 0; right: 0; height: 52px; background: #fff; border-bottom: 1px solid #e0e0e0; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; z-index: 100; }
+    .nav-title { font-size: 0.9rem; font-weight: 600; color: #111; }
+    .nav-center { display: flex; align-items: center; gap: 12px; }
+    .nav-counter { font-size: 0.8rem; color: #888; min-width: 60px; text-align: center; }
+    .nav-btn { width: 36px; height: 36px; border-radius: 8px; border: 1px solid #ddd; background: #fff; color: #333; font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+    .nav-btn:hover { background: #f0f0f0; border-color: #bbb; }
+    .nav-btn:disabled { opacity: 0.3; cursor: default; }
+    .nav-btn:disabled:hover { background: #fff; border-color: #ddd; }
+    .nav-dots { display: flex; gap: 6px; }
+    .nav-dot { width: 8px; height: 8px; border-radius: 50%; background: #ddd; cursor: pointer; transition: all 0.2s; }
+    .nav-dot.active { background: #2563eb; transform: scale(1.2); }
+    .nav-dot:hover { background: #aaa; }
+
+    /* Slide container */
+    .slides { position: fixed; top: 52px; bottom: 0; left: 0; right: 0; overflow: hidden; }
+    .slide { position: absolute; top: 0; left: 0; right: 0; bottom: 0; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; overflow-y: auto; padding: 40px 24px 60px; }
+    .slide.active { opacity: 1; pointer-events: auto; }
+    .slide-inner { max-width: 900px; margin: 0 auto; }
+
+    /* Title slide */
+    .title-slide { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: calc(100vh - 152px); text-align: center; }
+    .title-slide h1 { font-size: 3rem; font-weight: 700; color: #111; margin-bottom: 12px; }
+    .title-slide p { font-size: 1.2rem; color: #666; max-width: 600px; }
+    .title-slide .start-hint { margin-top: 40px; font-size: 0.85rem; color: #aaa; }
+
+    /* Content slides */
+    .slide-label { font-size: 0.78rem; font-weight: 600; color: #16a34a; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+    .slide h2 { font-size: 1.6rem; font-weight: 600; color: #111; margin-bottom: 12px; }
+    .slide p { color: #555; margin-bottom: 14px; max-width: 800px; }
+    .slide img { width: 100%; border-radius: 10px; border: 1px solid #e0e0e0; margin-bottom: 8px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+    .slide .caption { font-size: 0.82rem; color: #999; font-style: italic; }
+    .slide ul { color: #555; margin: 6px 0 14px 20px; }
+    .slide li { margin-bottom: 4px; }
+    .slide code { background: #eee; padding: 1px 5px; border-radius: 3px; font-size: 0.88em; color: #333; }
+
+    .info-box { background: #f0f7ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 14px 18px; margin: 12px 0; }
+    .info-box strong { color: #2563eb; }
+    .info-box code { background: #e0ecff; }
+    .tag { display: inline-block; background: #f0fdf4; color: #16a34a; font-size: 0.73rem; font-weight: 600; padding: 2px 8px; border-radius: 4px; margin-right: 4px; border: 1px solid #bbf7d0; }
+
+    /* Side-by-side images */
+    .img-row { display: flex; gap: 12px; margin-bottom: 8px; }
+    .img-row img { flex: 1; min-width: 0; }
+
+    /* Architecture */
+    .arch-wrap { background: #fafafa; border: 1px solid #e5e5e5; border-radius: 12px; padding: 24px 18px 18px; margin-bottom: 14px; }
+    .arch-layer { margin-bottom: 14px; }
+    .arch-layer:last-child { margin-bottom: 0; }
+    .arch-layer-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .arch-badge { font-size: 0.6rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 8px; border-radius: 4px; white-space: nowrap; }
+    .arch-line { flex: 1; height: 1px; background: #ddd; }
+    .ab-blue { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
+    .ab-green { background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; }
+    .ab-purple { background: #faf5ff; color: #9333ea; border: 1px solid #e9d5ff; }
+    .ab-orange { background: #fff7ed; color: #ea580c; border: 1px solid #fed7aa; }
+    .arch-row { display: flex; gap: 8px; }
+    .arch-card { flex: 1; border-radius: 7px; padding: 10px 12px; text-align: center; min-width: 0; }
+    .arch-card .ac-label { font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; margin-bottom: 2px; }
+    .arch-card .ac-title { font-size: 0.82rem; font-weight: 600; color: #111; margin-bottom: 2px; }
+    .arch-card .ac-desc { font-size: 0.7rem; color: #666; line-height: 1.4; }
+    .ac-blue { background: #eff6ff; border: 1px solid #bfdbfe; }
+    .ac-blue .ac-label { color: #2563eb; }
+    .ac-green { background: #f0fdf4; border: 1px solid #bbf7d0; }
+    .ac-green .ac-label { color: #16a34a; }
+    .ac-purple { background: #faf5ff; border: 1px solid #e9d5ff; }
+    .ac-purple .ac-label { color: #9333ea; }
+    .ac-orange { background: #fff7ed; border: 1px solid #fed7aa; }
+    .ac-orange .ac-label { color: #ea580c; }
+    .ac-ellipsis { flex: 0 0 44px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; color: #999; background: #faf5ff; border: 1px dashed #e9d5ff; border-radius: 7px; }
+    .arch-arrow { display: flex; justify-content: center; align-items: center; padding: 4px 0; gap: 8px; }
+    .arch-arrow .aa { font-size: 0.9rem; color: #bbb; }
+    .arch-arrow .aa-label { font-size: 0.68rem; color: #999; font-style: italic; }
+    .arch-pvc { background: #faf5ff; border: 1px solid #e9d5ff; border-radius: 7px; padding: 7px 12px; text-align: center; margin-top: 8px; }
+    .arch-pvc .ac-label { font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; color: #9333ea; margin-bottom: 2px; }
+    .arch-pvc .ac-desc { font-size: 0.72rem; color: #666; }
+    .arch-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+    .arch-note { background: #fafafa; border: 1px solid #e5e5e5; border-radius: 8px; padding: 12px 14px; }
+    .arch-note h3 { font-size: 0.82rem; font-weight: 600; color: #111; margin-bottom: 4px; }
+    .arch-note p { font-size: 0.75rem; color: #555; line-height: 1.5; }
+    .arch-note code { background: #f0f0f0; padding: 1px 4px; border-radius: 3px; font-size: 0.82em; color: #333; }
+
+    /* Keyboard hint */
+    kbd { display: inline-block; background: #eee; border: 1px solid #ccc; border-radius: 4px; padding: 1px 6px; font-size: 0.75rem; font-family: inherit; color: #555; }
+  </style>
+</head>
+<body>
+
+  <!-- Navigation -->
+  <div class="navbar">
+    <div class="nav-title">Coder POC Demo</div>
+    <div class="nav-center">
+      <button class="nav-btn" id="prev" onclick="go(-1)">&#8592;</button>
+      <div class="nav-dots" id="dots"></div>
+      <button class="nav-btn" id="next" onclick="go(1)">&#8594;</button>
+    </div>
+    <div class="nav-counter" id="counter"></div>
+  </div>
+
+  <!-- Slides -->
+  <div class="slides">
+
+    <!-- 0: Title -->
+    <div class="slide active" data-slide="0">
+      <div class="title-slide">
+        <h1>Coder POC</h1>
+        <p>Self-hosted cloud development environments on AWS &mdash; walkthrough of core features and production architecture</p>
+        <div class="start-hint">Press <kbd>&rarr;</kbd> or click the arrow to start</div>
+      </div>
+    </div>
+
+    <!-- 1: Workspaces Dashboard -->
+    <div class="slide" data-slide="1">
+      <div class="slide-inner">
+        <div class="slide-label">Step 1</div>
+        <h2>Workspaces Dashboard</h2>
+        <p>After logging in, you land on the Workspaces page. This is the developer's home base &mdash; it lists all active development environments. On a fresh install, it prompts you to create a template first.</p>
+        <img src="demo-screenshots/01-workspaces-empty.png" alt="Empty workspaces dashboard">
+        <p class="caption">The workspaces dashboard with filters for owner, template, and status. The bottom bar shows real-time cluster stats.</p>
+      </div>
+    </div>
+
+    <!-- 2: Starter Templates -->
+    <div class="slide" data-slide="2">
+      <div class="slide-inner">
+        <div class="slide-label">Step 2</div>
+        <h2>Starter Templates</h2>
+        <p>Coder ships with built-in starter templates for common infrastructure: Docker, Kubernetes, AWS EC2, and GCP. Templates are written in Terraform, so they're fully customizable and version-controlled. For this POC we use the <strong>Docker Containers</strong> template.</p>
+        <img src="demo-screenshots/02-templates-starter.png" alt="Starter templates page">
+        <p class="caption">Starter templates cover Docker, Kubernetes, AWS, and GCP out of the box. Custom templates can be created from scratch.</p>
+      </div>
+    </div>
+
+    <!-- 3: Template Source Code -->
+    <div class="slide" data-slide="3">
+      <div class="slide-inner">
+        <div class="slide-label">Step 3</div>
+        <h2>Template Source Code</h2>
+        <p>Once created, the template shows its Terraform source code directly in the UI. This is the infrastructure-as-code that defines what a workspace looks like &mdash; Docker providers, agents, volumes, and container configuration.</p>
+        <img src="demo-screenshots/04-template-source-code.png" alt="Template source code view">
+        <div class="info-box">
+          <strong>Key concept:</strong> Templates are the admin-controlled blueprint. Developers pick a template and get a workspace &mdash; they don't need to touch Terraform.
+        </div>
+      </div>
+    </div>
+
+    <!-- 4: Create Workspace -->
+    <div class="slide" data-slide="4">
+      <div class="slide-inner">
+        <div class="slide-label">Step 4</div>
+        <h2>Creating a Workspace</h2>
+        <p>Developers create a workspace by picking a template and giving it a name. Parameters (like which JetBrains IDEs to install) can be configured per-workspace. Admins can also create workspaces on behalf of other users.</p>
+        <img src="demo-screenshots/05-create-workspace-form.png" alt="Create workspace form">
+        <p class="caption">Simple form: name your workspace, pick parameters, and click Create.</p>
+      </div>
+    </div>
+
+    <!-- 5: Running Workspace -->
+    <div class="slide" data-slide="5">
+      <div class="slide-inner">
+        <div class="slide-label">Step 5</div>
+        <h2>Running Workspace</h2>
+        <p>Once built, the workspace is running and ready. The dashboard shows the agent status, available IDE options, and resource metrics. Developers can connect via:</p>
+        <ul>
+          <li><span class="tag">VS Code Desktop</span> Native VS Code with remote SSH</li>
+          <li><span class="tag">code-server</span> Browser-based VS Code</li>
+          <li><span class="tag">Terminal</span> In-browser terminal</li>
+          <li><span class="tag">SSH</span> Direct SSH access</li>
+        </ul>
+        <img src="demo-screenshots/07-workspace-running.png" alt="Running workspace with resources">
+        <div class="info-box">
+          <strong>Auto-stop:</strong> Workspaces automatically stop after a configurable idle period (default: 1 day) to save costs.
+        </div>
+      </div>
+    </div>
+
+    <!-- 6: Developer Experience (merged terminal + code-server + SSH) -->
+    <div class="slide" data-slide="6">
+      <div class="slide-inner">
+        <div class="slide-label">Step 6</div>
+        <h2>Developer Experience</h2>
+        <p>Multiple ways to access a workspace &mdash; browser terminal, browser IDE, or native SSH. No local setup required for the first two; the CLI gives a native experience for power users.</p>
+        <div class="img-row" style="margin-bottom: 4px;">
+          <img src="demo-screenshots/08-terminal.png" alt="Browser terminal">
+          <img src="demo-screenshots/09-code-server.png" alt="code-server browser IDE">
+        </div>
+        <p class="caption" style="margin-bottom: 14px;">Left: in-browser terminal with shell commands. Right: code-server (VS Code in the browser) with file explorer and integrated terminal.</p>
+        <img src="demo-screenshots/ssh-terminal.png" alt="SSH terminal via coder ssh">
+        <p class="caption">Native SSH access via <code>coder ssh dev-sandbox</code> from a local macOS terminal &mdash; full toolchain pre-installed (Python 3.12, Git 2.53, Docker).</p>
+      </div>
+    </div>
+
+    <!-- 7: Admin Panel (merged) -->
+    <div class="slide" data-slide="7">
+      <div class="slide-inner">
+        <div class="slide-label">Step 7</div>
+        <h2>Admin Panel</h2>
+        <p>The admin panel gives full visibility into the Coder deployment &mdash; user engagement, deployment config, licensing, authentication, networking, security, and observability. User management lets admins create users, assign roles (Owner, Member, Auditor, Template Admin), and manage group-based access control.</p>
+        <div class="img-row">
+          <img src="demo-screenshots/10-admin-deployment.png" alt="Admin deployment settings">
+          <img src="demo-screenshots/11-admin-users.png" alt="Admin user management">
+        </div>
+        <p class="caption">Left: deployment overview with config and user engagement. Right: user management with roles, groups, and login type.</p>
+      </div>
+    </div>
+
+    <!-- 8: K8s Architecture + How It Works -->
+    <div class="slide" data-slide="8">
+      <div class="slide-inner">
+        <div class="slide-label">Production</div>
+        <h2>Kubernetes Architecture</h2>
+        <p>In production, Coder deploys on EKS with workspace pods, persistent storage, SSO, and autoscaling.</p>
+
+        <div class="arch-wrap">
+          <div class="arch-layer">
+            <div class="arch-layer-header"><span class="arch-badge ab-blue">Developers</span><div class="arch-line"></div></div>
+            <div class="arch-row">
+              <div class="arch-card ac-blue"><div class="ac-title">VS Code Desktop</div><div class="ac-desc">Remote SSH to pod</div></div>
+              <div class="arch-card ac-blue"><div class="ac-title">Browser IDE</div><div class="ac-desc">code-server / JetBrains</div></div>
+              <div class="arch-card ac-blue"><div class="ac-title">Terminal / SSH</div><div class="ac-desc">coder ssh &lt;ws&gt;</div></div>
+              <div class="arch-card ac-blue"><div class="ac-title">Dashboard</div><div class="ac-desc">Manage workspaces</div></div>
+            </div>
+          </div>
+          <div class="arch-arrow"><span class="aa">&darr;</span><span class="aa-label">HTTPS / WebSocket / SSH tunnel</span><span class="aa">&darr;</span></div>
+          <div class="arch-layer">
+            <div class="arch-layer-header"><span class="arch-badge ab-green">Coder Control Plane &mdash; EKS</span><div class="arch-line"></div></div>
+            <div class="arch-row">
+              <div class="arch-card ac-green"><div class="ac-label">Pod</div><div class="ac-title">Coder Server</div><div class="ac-desc">API, dashboard, OIDC auth</div></div>
+              <div class="arch-card ac-green"><div class="ac-label">RDS</div><div class="ac-title">PostgreSQL</div><div class="ac-desc">State, users, templates</div></div>
+              <div class="arch-card ac-green"><div class="ac-label">Pod(s)</div><div class="ac-title">Provisioner</div><div class="ac-desc">Terraform apply/destroy</div></div>
+            </div>
+          </div>
+          <div class="arch-arrow"><span class="aa">&darr;</span><span class="aa-label">Terraform &rarr; K8s API</span><span class="aa">&darr;</span></div>
+          <div class="arch-layer">
+            <div class="arch-layer-header"><span class="arch-badge ab-purple">Workspace Namespace(s)</span><div class="arch-line"></div></div>
+            <div class="arch-row">
+              <div class="arch-card ac-purple"><div class="ac-label">Pod + PVC</div><div class="ac-title">etandon</div><div class="ac-desc">Ubuntu + dev tools</div></div>
+              <div class="arch-card ac-purple"><div class="ac-label">Pod + PVC</div><div class="ac-title">ugattupalli</div><div class="ac-desc">Custom ECR image</div></div>
+              <div class="arch-card ac-purple"><div class="ac-label">Pod + PVC</div><div class="ac-title">ckhoo</div><div class="ac-desc">Python ML stack</div></div>
+              <div class="ac-ellipsis">...</div>
+            </div>
+            <div class="arch-pvc"><div class="ac-label">Persistent Volume Claims (EBS gp3)</div><div class="ac-desc">Home dirs survive pod restarts &mdash; each workspace gets its own PVC</div></div>
+          </div>
+          <div class="arch-arrow"><span class="aa">&uarr;&darr;</span><span class="aa-label">Image pull / Auth / Secrets</span><span class="aa">&uarr;&darr;</span></div>
+          <div class="arch-layer">
+            <div class="arch-layer-header"><span class="arch-badge ab-orange">Shared Infrastructure</span><div class="arch-line"></div></div>
+            <div class="arch-row">
+              <div class="arch-card ac-orange"><div class="ac-label">AWS ECR</div><div class="ac-title">Registry</div></div>
+              <div class="arch-card ac-orange"><div class="ac-label">GitHub</div><div class="ac-title">Source + OAuth</div></div>
+              <div class="arch-card ac-orange"><div class="ac-label">Okta / OIDC</div><div class="ac-title">SSO</div></div>
+              <div class="arch-card ac-orange"><div class="ac-label">Secrets Mgr</div><div class="ac-title">Credentials</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="arch-notes">
+          <div class="arch-note">
+            <h3>1. Template Definition</h3>
+            <p>Platform team writes a Terraform template using the <code>kubernetes</code> provider. It defines the pod spec, resource limits, base image, PVC, and installed tools. Templates are version-controlled in Git.</p>
+          </div>
+          <div class="arch-note">
+            <h3>2. Workspace Creation</h3>
+            <p>Developer clicks "Create Workspace." The provisioner daemon runs <code>terraform apply</code>, creating a K8s Deployment + PVC in the workspace namespace. The Coder agent starts inside the pod.</p>
+          </div>
+          <div class="arch-note">
+            <h3>3. Developer Connects</h3>
+            <p>The Coder agent phones home via WebSocket. Developers connect through the dashboard or <code>coder ssh</code> / VS Code Remote. Traffic is proxied through the Coder server &mdash; no direct pod access needed.</p>
+          </div>
+          <div class="arch-note">
+            <h3>4. Lifecycle Management</h3>
+            <p>Workspaces auto-stop after idle timeout. On stop, the pod is deleted but the PVC persists. On start, a new pod mounts the same PVC &mdash; all files survive. Admins set quotas per user/team.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 9: Enterprise Features -->
+    <div class="slide" data-slide="9">
+      <div class="slide-inner">
+        <div class="slide-label">Next Steps</div>
+        <h2>Enterprise Features for Non-Technical Users</h2>
+        <p>Coder Premium unlocks key capabilities for exposing sandboxed AI environments to analysts and business users. These require a Premium license and LLM provider configuration.</p>
+
+        <div class="info-box" style="border-color: #e9d5ff; background: #faf5ff;">
+          <strong style="color: #9333ea;">Coder Agents (Tasks)</strong><br>
+          Built-in chat UI where non-technical users type natural language prompts. An AI agent (Claude, GPT, etc.) provisions a workspace, runs commands, edits files, and returns results &mdash; all without the user touching a terminal. API keys stay in the control plane, never in the workspace. Coder ships a "Tasks on Docker" starter template for this exact use case.
+        </div>
+
+        <div class="arch-notes" style="margin-top: 14px;">
+          <div class="arch-note">
+            <h3>AI Gateway</h3>
+            <p>Centralizes all LLM provider credentials. Users authenticate through Coder; Anthropic API keys never leave the control plane. Tracks token usage and cost per user.</p>
+          </div>
+          <div class="arch-note">
+            <h3>Agent Firewall</h3>
+            <p>Process-level firewall for AI agents. Allowlist domains, block HTTP methods, restrict paths. Prevents data exfiltration &mdash; critical for regulated environments.</p>
+          </div>
+          <div class="arch-note">
+            <h3>Audit + Process Logging</h3>
+            <p>Tracks every prompt, token, and command. eBPF-based process logging captures all commands in workspaces. Exports to Splunk/SIEM. SOC 2 Type II certified.</p>
+          </div>
+          <div class="arch-note">
+            <h3>Workspace Presets + Prebuilt Pools</h3>
+            <p>Analysts see a single "Create Sandbox" button instead of Terraform params. Prebuilt pools keep warm workspaces ready &mdash; instant provisioning, no wait.</p>
+          </div>
+          <div class="arch-note">
+            <h3>Resource Quotas</h3>
+            <p>Credit-based budgets per user/team. Running workspace = X credits/day. Exceeding budget blocks new workspaces. Predictable cost control for 50+ users.</p>
+          </div>
+          <div class="arch-note">
+            <h3>SSO + RBAC</h3>
+            <p>Okta/OIDC SSO with SCIM provisioning. Custom roles control who can create templates vs. just use them. Group-based access and template permissions.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const slides = document.querySelectorAll('.slide');
+    const total = slides.length;
+    let current = 0;
+
+    function render() {
+      slides.forEach((s, i) => s.classList.toggle('active', i === current));
+      document.getElementById('prev').disabled = current === 0;
+      document.getElementById('next').disabled = current === total - 1;
+      document.getElementById('counter').textContent = current === 0 ? '' : current + ' / ' + (total - 1);
+      document.querySelectorAll('.nav-dot').forEach((d, i) => d.classList.toggle('active', i === current));
+      const activeSlide = document.querySelector('.slide.active');
+      if (activeSlide) activeSlide.scrollTop = 0;
+    }
+
+    function go(dir) {
+      const next = current + dir;
+      if (next >= 0 && next < total) { current = next; render(); }
+    }
+
+    function jumpTo(i) { current = i; render(); }
+
+    const dotsEl = document.getElementById('dots');
+    for (let i = 0; i < total; i++) {
+      const dot = document.createElement('div');
+      dot.className = 'nav-dot' + (i === 0 ? ' active' : '');
+      dot.onclick = () => jumpTo(i);
+      dotsEl.appendChild(dot);
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
+      if (e.key === 'Home') { e.preventDefault(); current = 0; render(); }
+      if (e.key === 'End') { e.preventDefault(); current = total - 1; render(); }
+    });
+
+    render();
+  </script>
+</body>
+</html>
